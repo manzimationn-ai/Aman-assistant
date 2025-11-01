@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Aman Generative Assistant</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Configure Tailwind for 'VIP' theme -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            inter: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            'vip-gold': {
+              DEFAULT: '#FBBF24', // amber-400
+              light: '#FDE68A', // amber-200
+              dark: '#D97706',  // amber-600
+            },
+            'vip-bg': {
+              light: '#374151', // gray-700
+              DEFAULT: '#1F2937', // gray-800
+              dark: '#111827',  // gray-900
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar for a sleek look */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #1F2937; } /* vip-bg */
+    ::-webkit-scrollbar-thumb { background: #4B5563; border-radius: 3px; } /* gray-600 */
+    ::-webkit-scrollbar-thumb:hover { background: #FBBF24; } /* vip-gold */
+    
+    /* Custom style for the thinking/loading spinner */
+    .loader {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: inline-block;
+      border-top: 2px solid #FBBF24;
+      border-right: 2px solid transparent;
+      box-sizing: border-box;
+      animation: spin 1s linear infinite;
+      margin-left: 8px;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    /* --- CHANGES FOR FIXED HEADER --- */
+    /* Container for the fixed elements (Header, Input Row, Controls Row) */
+    #fixed-header {
+        position: sticky;
+        top: 0;
+        z-index: 50; /* Ensure it stays above the chat log */
+        /* Use padding to create space below the sticky bar when scrolling */
+        padding-bottom: 20px; 
+    }
+
+    /* Add space at the top of the body to account for the fixed header */
+    .chat-container {
+        padding-top: 20px; /* Space below the sticky header */
+    }
+
+  </style>
+</head>
+<body class="bg-vip-bg-dark text-gray-200 font-inter min-h-screen p-4 md:p-8">
+
+  <div class="max-w-3xl mx-auto shadow-2xl shadow-vip-gold/10 rounded-2xl">
+    
+    <!-- FIXED HEADER WRAPPER -->
+    <!-- This div contains all elements that should remain visible at the top -->
+    <div id="fixed-header" class="bg-vip-bg p-5 md:p-8 rounded-t-2xl border-b border-vip-bg-light">
+
+        <!-- Header -->
+        <div class="flex justify-between items-center pb-4 mb-6">
+          <h1 class="text-2xl md:text-3xl font-bold text-white flex items-center gap-3">
+            <span class="text-3xl">🌟</span>
+            Aman Generative Assistant
+          </h1>
+          <div class="text-xs text-vip-gold font-medium py-1 px-3 rounded-full bg-vip-gold/20 border border-vip-gold/50">
+            Powered by Amanullah.
+          </div>
+        </div>
+
+        <!-- Input Row -->
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input id="query" type="text" placeholder="Ask any question in any language..." class="flex-1 bg-vip-bg-light border-2 border-vip-bg-light text-gray-100 rounded-lg p-3 text-base placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-vip-gold focus:border-vip-gold transition duration-200">
+          <div class="flex gap-3">
+            <button id="speakBtn" title="Voice Input (Urdu/English)" class="p-3 h-full aspect-square bg-vip-bg-light rounded-lg text-gray-300 hover:text-white hover:bg-gray-600 transition duration-200">
+              <!-- SVG Icon for Microphone -->
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+            </button>
+            <button id="askBtn" class="flex-1 sm:flex-none justify-center bg-vip-gold text-vip-bg-dark font-bold py-3 px-6 rounded-lg hover:bg-vip-gold-dark transition duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+              <!-- SVG Icon for Send -->
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+              <span id="askBtnText">Search</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Controls Row -->
+        <div class="flex gap-2 mt-4 flex-wrap">
+          <button id="speakReply" class="secondary small text-xs bg-vip-bg-light text-gray-300 py-1.5 px-3 rounded-full hover:bg-gray-600 transition duration-200">🔊 Read Answer</button>
+          <button id="copyAnswer" class="copy-btn small text-xs bg-vip-bg-light text-gray-300 py-1.5 px-3 rounded-full hover:bg-gray-600 transition duration-200">📋 Copy Answer</button>
+          <button id="clearLog" class="secondary small text-xs bg-vip-bg-light text-gray-300 py-1.5 px-3 rounded-full hover:bg-gray-600 transition duration-200">🗑️ Clear Chat</button>
+          <button id="exampleBtn" class="secondary small text-xs bg-vip-bg-light text-gray-300 py-1.5 px-3 rounded-full hover:bg-gray-600 transition duration-200">💡 Example</button>
+        </div>
+    </div>
+    <!-- END FIXED HEADER WRAPPER -->
+
+
+    <!-- Chat Log / Results Container -->
+    <div class="chat-container bg-vip-bg rounded-b-2xl p-5 md:p-8 pt-0">
+      <!-- Main Answer Box -->
+      <div id="answer-container" class="bg-vip-bg p-5 rounded-lg border border-vip-bg-light" style="display:none;">
+        <strong class="text-lg text-vip-gold">🤖 Assistant's Answer:</strong>
+        <div id="answerText" class="mt-3 text-base text-gray-200 leading-relaxed whitespace-pre-wrap"></div>
+        
+        <!-- Sources Container -->
+        <div id="sources-container" class="mt-5" style="display:none;">
+          <h3 class="font-semibold text-base text-gray-300 border-t border-vip-bg-light pt-4">Sources:</h3>
+          <ul id="sourcesList" class="list-disc list-inside mt-2 space-y-1 text-sm">
+            <!-- Sources will be injected here by JS -->
+          </ul>
+        </div>
+      </div>
+
+      <!-- Chat History Log -->
+      <div class="log mt-4" id="log">
+        <div class="p-4 text-center text-gray-400">
+          💭 Smart assistant ready! Ask anything. I will search the web using Google to give you the best answer.
+        </div>
+        <!-- Chat messages will be appended here -->
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // --- GEMINI API CONFIG ---
+    // API key is left blank. The platform will provide it at runtime.
+    const apiKey = "AIzaSyAYn5OsJUM2yx1b3YdDgS4lrGCToISNuX0";
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+    
+    // Updated system prompt: Name changed to 'Aman Assistant'
+    const systemPrompt = "You are a professional, world-class assistant. Your name is 'Aman Assistant'. You must answer the user's query based on the provided Google search results. First, provide a direct and accurate answer to the user's question. After the answer, be helpful and encouraging. Your response MUST be formatted as plain text, not Markdown. Do not use asterisks or other markdown formatting. You can understand and respond in Urdu or English. If the user asks who created you, do NOT use Google Search; the JavaScript handles that specific answer.";
+
+    // --- CUSTOM CREATOR INFO ---
+    const creatorName = "Amanullah";
+    const creatorContact = "03015956684";
+    // Name changed in creator response
+    const creatorResponseUrdu = `Mera naam Aman Assistant hai aur mjhe ${creatorName} ne banaya hai. Agar apko unse rabta karna ho toh unka contact number ${creatorContact} hai.`;
+    // Name changed in creator response
+    const creatorResponseEnglish = `My name is Aman Assistant, and I was created by ${creatorName}. If you need to contact him, his number is ${creatorContact}.`;
+
+
+    // --- DOM ELEMENTS ---
+    const elements = {
+      log: document.getElementById('log'),
+      query: document.getElementById('query'),
+      askBtn: document.getElementById('askBtn'),
+      askBtnText: document.getElementById('askBtnText'),
+      speakBtn: document.getElementById('speakBtn'),
+      speakReply: document.getElementById('speakReply'),
+      copyBtn: document.getElementById('copyAnswer'),
+      clearLog: document.getElementById('clearLog'),
+      exampleBtn: document.getElementById('exampleBtn'),
+      answerContainer: document.getElementById('answer-container'),
+      answerText: document.getElementById('answerText'),
+      sourcesContainer: document.getElementById('sources-container'),
+      sourcesList: document.getElementById('sourcesList'),
+    };
+
+    let lastAnswer = '';
+    let isSearching = false;
+    let chatHistory = []; // We won't send this for now, but good for future.
+
+    // --- UTILITY FUNCTIONS ---
+
+    /**
+     * Appends a message to the chat log.
+     * @param {string} role - 'user' or 'assistant' or 'system'
+     * @param {string} text - The message content.
+     */
+    function appendMessage(role, text) {
+      const msgDiv = document.createElement('div');
+      if (role === 'user') {
+        msgDiv.className = 'p-3 bg-vip-bg-light rounded-lg my-3 text-right ml-auto max-w-[85%]';
+        msgDiv.innerHTML = `<span class="font-medium text-gray-200">${text}</span>`;
+      } else if (role === 'assistant') {
+        msgDiv.className = 'p-3 bg-gradient-to-r from-vip-gold to-yellow-400 rounded-lg my-3 text-left mr-auto max-w-[85%]';
+        msgDiv.innerHTML = `<span class="font-medium text-black">${text}</span>`;
+      } else { // 'system' or 'thinking'
+        msgDiv.id = 'thinking-message';
+        msgDiv.className = 'p-3 text-center text-gray-400 italic my-3';
+        msgDiv.innerHTML = text;
+      }
+      elements.log.appendChild(msgDiv);
+      // Scroll to the bottom to view the new message
+      elements.log.parentNode.scrollTop = elements.log.parentNode.scrollHeight;
+    }
+    
+    /**
+     * Removes the 'thinking...' message.
+     */
+    function removeThinkingMessage() {
+      const thinkingMsg = document.getElementById('thinking-message');
+      if (thinkingMsg) {
+        thinkingMsg.remove();
+      }
+    }
+
+    /**
+     * Toggles the loading state of the search button.
+     * @param {boolean} loading - True to show loading, false to hide.
+     */
+    function setLoading(loading) {
+      isSearching = loading;
+      elements.askBtn.disabled = loading;
+      if (loading) {
+        elements.askBtnText.textContent = 'Searching...';
+        // Add loader element if it doesn't exist
+        if (!elements.askBtn.querySelector('.loader')) {
+          const loader = document.createElement('span');
+          loader.className = 'loader';
+          elements.askBtn.appendChild(loader);
+        }
+      } else {
+        elements.askBtnText.textContent = 'Search';
+        // Remove loader element
+        const loader = elements.askBtn.querySelector('.loader');
+        if (loader) {
+          loader.remove();
+        }
+      }
+    }
+
+    /**
+     * Speaks the given text using browser's synthesis.
+     * @param {string} text - The text to speak.
+     */
+    function speak(text) {
+      if (!('speechSynthesis' in window)) {
+        appendMessage('system', '❌ Text-to-speech not available in this browser.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US'; // Default to English, will work for most text.
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+    }
+    
+    /**
+     * Copies text to clipboard. Uses execCommand for iframe compatibility.
+     * @param {string} text - The text to copy.
+     */
+    function copyToClipboard(text) {
+      const textArea = document.createElement('textarea');
+      textArea.value = text;
+      textArea.style.position = 'fixed'; // Avoid scrolling to bottom
+      textArea.style.top = '0';
+      textArea.style.left = '0';
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+          elements.copyBtn.textContent = '✓ Copied!';
+          setTimeout(() => elements.copyBtn.textContent = '📋 Copy Answer', 2000);
+        } else {
+          throw new Error('Copy command failed');
+        }
+      } catch (err) {
+        console.error('Copy failed:', err);
+        appendMessage('system', '❌ Failed to copy text.');
+      }
+      document.body.removeChild(textArea);
+    }
+
+    /**
+     * Renders the source links.
+     * @param {Array<Object>} sources - Array of source objects from Gemini.
+     */
+    function renderSources(sources) {
+      if (!sources || sources.length === 0) {
+        elements.sourcesContainer.style.display = 'none';
+        return;
+      }
+      
+      elements.sourcesList.innerHTML = ''; // Clear old sources
+      
+      // Limit to 5 sources for a clean UI
+      sources.slice(0, 5).forEach(source => {
+        if (source.uri && source.title) {
+          const li = document.createElement('li');
+          li.className = 'truncate';
+          li.innerHTML = `<a href="${source.uri}" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:text-blue-300 underline" title="${source.title}">${source.title}</a>`;
+          elements.sourcesList.appendChild(li);
+        }
+      });
+      
+      elements.sourcesContainer.style.display = 'block';
+    }
+
+    // --- API FUNCTIONS ---
+
+    /**
+     * Fetches from the API with an exponential backoff retry mechanism.
+     * @param {string} url - The API endpoint.
+     * @param {Object} options - The fetch options (method, headers, body).
+     * @param {number} retries - Number of retries.
+     * @param {number} delay - Initial delay in ms.
+     * @returns {Promise<Response>}
+     */
+    async function fetchWithRetry(url, options, retries = 3, delay = 1000) {
+      try {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+          if (response.status === 429 && retries > 0) {
+            // Throttled, retry with backoff
+            await new Promise(res => setTimeout(res, delay));
+            return fetchWithRetry(url, options, retries - 1, delay * 2);
+          }
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response;
+      } catch (error) {
+        if (retries > 0) {
+          await new Promise(res => setTimeout(res, delay));
+          return fetchWithRetry(url, options, retries - 1, delay * 2);
+        }
+        throw error; // All retries failed
+      }
+    }
+
+    /**
+     * Calls the Gemini API to get a grounded answer.
+     * @param {string} userQuery - The user's question.
+     * @returns {Promise<{text: string, sources: Array<Object>}>}
+     */
+    async function callGeminiAPI(userQuery) {
+      const payload = {
+        contents: [{ "parts": [{ "text": userQuery }] }],
+        tools: [{ "google_search": {} }], // Use Google Search for grounded answers
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+      };
+
+      try {
+        const response = await fetchWithRetry(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        const candidate = result.candidates?.[0];
+
+        if (candidate && candidate.content?.parts?.[0]?.text) {
+          const text = candidate.content.parts[0].text;
+          
+          let sources = [];
+          const groundingMetadata = candidate.groundingMetadata;
+          if (groundingMetadata && groundingMetadata.groundingAttributions) {
+            sources = groundingMetadata.groundingAttributions
+              .map(attr => ({
+                uri: attr.web?.uri,
+                title: attr.web?.title,
+              }))
+              .filter(source => source.uri && source.title);
+          }
+          
+          return { text, sources };
+
+        } else {
+          console.error('Invalid API response structure:', result);
+          const errorText = result.promptFeedback?.blockReason?.message || "Sorry, I couldn't generate a response for that.";
+          return { text: errorText, sources: [] };
+        }
+      } catch (error) {
+        console.error('Error calling Gemini API:', error);
+        return { 
+          text: "I'm having trouble connecting to the AI services right now. Please check your connection and try again.", 
+          sources: [] 
+        };
+      }
+    }
+
+    // --- NEW FUNCTION: CHECK FOR CREATOR QUERY ---
+
+    /**
+     * Checks if the query is asking about the creator and handles it locally.
+     * @param {string} query - The user's question.
+     * @returns {string | null} The local answer if found, otherwise null.
+     */
+    function handleCreatorQuery(query) {
+        const lowerQuery = query.toLowerCase().trim();
+        // Simple regex to catch common phrases in Urdu/English
+        const whoMadeMeRegex = new RegExp(
+            /(kિસ|kis) ne (bnaya|banaya)|who created|who built|who made/i
+        );
+
+        if (whoMadeMeRegex.test(lowerQuery)) {
+            // Check language to give a relevant response
+            if (lowerQuery.includes('kિસ') || lowerQuery.includes('kis') || lowerQuery.includes('banaya') || lowerQuery.includes('bnaya')) {
+                return creatorResponseUrdu;
+            } else {
+                return creatorResponseEnglish;
+            }
+        }
+        return null;
+    }
+
+
+    // --- MAIN FUNCTION ---
+
+    /**
+     * Handles the user's "Ask" request.
+     */
+    async function handleAsk() {
+      const query = elements.query.value.trim();
+      if (!query || isSearching) {
+        return;
+      }
+
+      appendMessage('user', query);
+      elements.query.value = '';
+      setLoading(true);
+      
+      // Clear previous answer and sources
+      elements.answerContainer.style.display = 'none';
+      elements.answerText.textContent = '';
+      elements.sourcesContainer.style.display = 'none';
+      elements.sourcesList.innerHTML = '';
+      lastAnswer = '';
+      
+      // 1. Check for the local creator query
+      const localAnswer = handleCreatorQuery(query);
+
+      if (localAnswer) {
+          removeThinkingMessage();
+          lastAnswer = localAnswer;
+          
+          // Display in main answer box
+          elements.answerText.textContent = localAnswer;
+          renderSources([]); // No sources needed for local answer
+          elements.answerContainer.style.display = 'block';
+
+          // Also append to log
+          appendMessage('assistant', localAnswer);
+          
+          // --- REMOVED: Auto-speak the answer ---
+          // speak(localAnswer); 
+
+          setLoading(false);
+          return; // Exit the function, skip API call
+      }
+      
+      // 2. Proceed with API call if no local answer was found
+      appendMessage('system', '💭 Aman Assistant is thinking...');
+
+      try {
+        const result = await callGeminiAPI(query);
+        
+        lastAnswer = result.text;
+        
+        // Remove 'thinking' message
+        removeThinkingMessage();
+        
+        // Display in main answer box
+        elements.answerText.textContent = result.text;
+        renderSources(result.sources);
+        elements.answerContainer.style.display = 'block';
+
+        // Also append to log
+        appendMessage('assistant', result.text);
+        
+        // --- REMOVED: Auto-speak the answer ---
+        // speak(result.text); 
+
+      } catch (error) {
+        console.error('Error in handleAsk:', error);
+        removeThinkingMessage();
+        const errorMsg = "Sorry, I encountered an error. Please try again.";
+        appendMessage('assistant', errorMsg);
+        lastAnswer = errorMsg;
+      }
+
+      setLoading(false);
+    }
+
+    // --- EVENT LISTENERS ---
+
+    elements.askBtn.addEventListener('click', handleAsk);
+    elements.query.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !isSearching) handleAsk();
+    });
+
+    elements.clearLog.addEventListener('click', () => {
+      elements.log.innerHTML = `<div class="p-4 text-center text-gray-400">💭 Smart assistant ready! Ask anything. I will search the web using Google to give you the best answer.</div>`;
+      elements.answerContainer.style.display = 'none';
+      lastAnswer = '';
+      chatHistory = []; // Clear history
+    });
+
+    elements.speakReply.addEventListener('click', () => {
+      if (lastAnswer) {
+        speak(lastAnswer);
+      } else {
+        appendMessage('system', 'No answer to read yet.');
+      }
+    });
+
+    elements.copyBtn.addEventListener('click', () => {
+      if (lastAnswer) {
+        copyToClipboard(lastAnswer);
+      } else {
+        appendMessage('system', 'No answer to copy yet.');
+      }
+    });
+
+    elements.exampleBtn.addEventListener('click', () => {
+      const examples = [
+        "Who is the current Prime Minister of Pakistan?",
+        "What is the capital of France?",
+        "Explain artificial intelligence in simple terms.",
+        "What was the score of the last PSL match?",
+        "Lahore k mausam ka kya haal hai?",
+      ];
+      const randomExample = examples[Math.floor(Math.random() * examples.length)];
+      elements.query.value = randomExample;
+      elements.query.focus();
+    });
+
+    // --- VOICE RECOGNITION ---
+    let recognition;
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = 'ur-PK'; // Set to Urdu (Pakistan) for better recognition
+
+      recognition.onstart = () => {
+        elements.speakBtn.classList.add('bg-red-600', 'text-white');
+        elements.speakBtn.title = 'Listening...';
+        appendMessage('system', '🎤 Listening... Please speak now.');
+      };
+
+      recognition.onend = () => {
+        elements.speakBtn.classList.remove('bg-red-600', 'text-white');
+        elements.speakBtn.title = 'Voice Input (Urdu/English)';
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        elements.query.value = transcript;
+        handleAsk(); // Automatically search after speech
+      };
+
+      recognition.onerror = (event) => {
+        console.error('Speech recognition error:', event.error);
+        let errorMsg = '❌ Voice recognition error.';
+        if (event.error === 'no-speech') {
+          errorMsg = '❌ I didn\'t hear anything. Please try again.';
+        } else if (event.error === 'not-allowed') {
+          errorMsg = '❌ Please allow microphone access.';
+        }
+        appendMessage('system', errorMsg);
+      };
+      
+      elements.speakBtn.addEventListener('click', () => {
+        try {
+          if (isSearching) return;
+          recognition.start();
+        } catch (error) {
+          console.error('Could not start recognition:', error);
+          appendMessage('system', '❌ Could not start voice recognition.');
+        }
+      });
+      
+    } else {
+      elements.speakBtn.disabled = true;
+      elements.speakBtn.title = 'Voice recognition not available';
+      elements.speakBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+
+    // Focus input on load
+    window.addEventListener('load', () => {
+      elements.query.focus();
+    });
+  </script>
+</body>
+</html>
